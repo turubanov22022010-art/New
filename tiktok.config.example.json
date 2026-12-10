@@ -1,0 +1,6 @@
+{
+  "client_key": "",
+  "client_secret": "",
+  "redirect_uri": "http://localhost:3455/callback/",
+  "refresh_token": ""
+}

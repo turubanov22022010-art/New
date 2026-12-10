@@ -112,9 +112,15 @@ print("  настройки записаны")
 PY
 fi
 
-# ярлык: команда klip из любого места
-mkdir -p "$PREFIX/bin"
-cp "$APP_DIR/klip.sh" "$PREFIX/bin/klip" 2>/dev/null && chmod +x "$PREFIX/bin/klip" && ok "команда klip готова"
+# ярлыки: команды klip и zalit из любого места
+mkdir -p "${PREFIX:-/usr}/bin"
+for pair in "klip.sh:klip" "zalit.sh:zalit"; do
+  f="${pair%%:*}"; n="${pair##*:}"
+  if [ -f "$APP_DIR/$f" ]; then
+    cp "$APP_DIR/$f" "${PREFIX:-/usr}/bin/$n" 2>/dev/null && chmod +x "${PREFIX:-/usr}/bin/$n" && ok "команда $n готова"
+  fi
+done
+chmod +x "$APP_DIR"/*.sh 2>/dev/null
 
 echo
 echo "${GRN}=========================================${OFF}"

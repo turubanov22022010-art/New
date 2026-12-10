@@ -89,10 +89,15 @@ def has_audio(path):
                "-show_entries", "stream=index", "-of", "csv=p=0", str(path)])
     return bool(out.strip())
 
+AUTO_YES = ("--yes" in sys.argv) or (os.environ.get("CLIPPER_AUTO") == "1")
+
 def ask(q, default="y"):
+    if AUTO_YES:
+        print(q + " -> да (автоматически)")
+        return default.startswith(("y", "д", "1"))
     try:
         a = input(q + " [" + default + "]: ").strip().lower()
-    except EOFError:
+    except (EOFError, KeyboardInterrupt):
         a = ""
     return (a or default).startswith(("y", "д", "1"))
 
@@ -346,6 +351,7 @@ def main():
     ap.add_argument("--fast", action="store_true", help="ultrafast + 720x1280, самый быстрый режим")
     ap.add_argument("--size", type=int, default=0, help="высота кадра: 1920 или 1280")
     ap.add_argument("--jobs", type=int, default=0, help="сколько клипов рендерить сразу")
+    ap.add_argument("--yes", action="store_true", help="не задавать вопросов, отвечать да")
     args = ap.parse_args()
 
     for b in ("ffmpeg", "ffprobe"):

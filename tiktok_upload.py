@@ -105,6 +105,11 @@ def plan_chunks(size):
 
 def upload_one(path, cfg, token, journal):
     path = Path(path)
+    caption_path = path.with_suffix(".txt")
+    caption = caption_path.read_text(encoding="utf-8").strip() if caption_path.exists() else ""
+    if caption:
+        print("\\nОписание для этого черновика (сохранено рядом в .txt):\\n" + caption + "\\n")
+        print("TikTok Upload API не прикрепляет подпись к видео-черновику. Вставь этот текст в редакторе TikTok.")
     if not path.exists():
         die("Нет файла: " + str(path))
     if journal.get(path.name) == "yes":
@@ -187,4 +192,4 @@ def main():
             mark_journal(jpath, f.name)
             done += 1
             time.sleep(11)   # лимит TikTok: 6 запросов в минуту
-    print("\nГотово. Залито черновиков: %d. Публикуешь руками в приложении." % done}
+    print("\\nГотово. Залито черновиков: %d. Публикуешь руками в приложении." % done)

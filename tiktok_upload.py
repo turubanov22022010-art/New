@@ -11,6 +11,9 @@ tiktok_upload.py - заливает готовый клип в ЧЕРНОВИК�
 Запуск:
     python tiktok_upload.py out/clip_01.mp4
     python tiktok_upload.py --all
+
+Android (Termux): укажи папку явно:
+    python tiktok_upload.py --all --out-dir ~/storage/shared/Clipper/out
 """
 
 import argparse, json, math, os, sys, time
@@ -184,7 +187,4 @@ def main():
             mark_journal(jpath, f.name)
             done += 1
             time.sleep(11)   # лимит TikTok: 6 запросов в минуту
-    print("\nГотово. Залито черновиков: %d. Публикуешь руками в приложении." % done)
-
-if __name__ == "__main__":
-    main()
+    print("\nГотово. Залито черновиков: %d. Публикуешь руками в приложении." % done}

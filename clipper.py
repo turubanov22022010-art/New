@@ -321,7 +321,7 @@ def render_clip(src, t0, t1, idx, total_clips, cfg, segs, ad, workdir, src_dims,
     for s in segs:
         if s["end"] > t0:
             first = s["text"]; break
-    desc = (first[:90].strip() or ("Клип %d" % idx)) + "\n\n#shorts #fyp"
+    desc = "Часть %d 🔥\n\n#fyp #swag #рек #42 #нарезка" % idx
     (out_dir / ("clip_%02d.txt" % idx)).write_text(desc, encoding="utf-8")
     shutil.rmtree(tmp, ignore_errors=True)
     print("  готов: " + out.name + "  (клип %d из %d)" % (idx, total_clips))

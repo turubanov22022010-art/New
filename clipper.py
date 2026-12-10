@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-clipper.py - Android/Termux edition.
+clipper.py - Android/Termux edition. БЫСТРАЯ версия (один проход ffmpeg).
+
 Режет длинное видео на вертикальные клипы ~60 сек: обрезка только краёв до 3:4,
 размытый фон, субтитры, реклама с вырезанным зелёным фоном в середине (основное
 видео в это время стоит стоп-кадром).
@@ -9,10 +10,17 @@ clipper.py - Android/Termux edition.
 Android (Termux):
     python clipper.py ~/storage/shared/Download/video.mp4
 
+Ключи скорости:
+    --fast        ultrafast + 720x1280, самый быстрый режим
+    --size 1280   высота кадра 1280 вместо 1920
+    --no-subs     без распознавания речи
+    --jobs 2      сколько клипов рендерить одновременно
+
 Всё локально. Ничего не выкладывается без отдельной команды.
 """
 
 import argparse, json, os, re, shutil, subprocess, sys, tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 IS_ANDROID = ("ANDROID_ROOT" in os.environ) or Path("/system/build.prop").exists()
@@ -30,7 +38,7 @@ CONFIG_DEFAULT = {
     "snap_window": 3.0,
     "out_dir": "out",
     "crop_ratio": [3, 4],
-    "blur_strength": 40,
+    "blur_strength": 10,
     "whisper_model": "base",
     "whisper_lang": "ru",
     "whisper_backend": "auto",
@@ -43,11 +51,11 @@ CONFIG_DEFAULT = {
     "ad_scale": 0.92,
     "min_tail": 15,
     "preset": "veryfast",
+    "crf": 23,
     "threads": 0,
-    "scale_height": 0,
+    "out_height": 1920,
+    "jobs": 1,
 }
-
-W, H = 1080, 1920
 
 def run(cmd, **kw):
     p = subprocess.run([str(c) for c in cmd], capture_output=True, text=True, **kw)
@@ -101,7 +109,7 @@ def load_config(path):
 
 def enc_args(cfg):
     a = ["-c:v", "libx264", "-preset", cfg.get("preset", "veryfast"),
-         "-crf", "21", "-pix_fmt", "yuv420p", "-r", "30"]
+         "-crf", str(cfg.get("crf", 23)), "-pix_fmt", "yuv420p", "-r", "30"]
     if cfg.get("threads"):
         a += ["-threads", str(cfg["threads"])]
     return a
@@ -227,92 +235,82 @@ def write_srt(segments, t0, t1, path, ad_at=None, ad_len=0.0):
     Path(path).write_text("\n".join(lines), encoding="utf-8")
     return n > 0
 
-def vertical_filter(cfg, src_w, src_h, sub_path=None):
-    cw, ch = cfg["crop_ratio"]
-    tw = min(src_w, int(src_h * cw / ch))
-    tw -= tw % 2
-    x = (src_w - tw) // 2
-    crop = "crop=%d:%d:%d:0" % (tw, src_h, x)
-    bg = ("[0:v]" + crop + ",scale=%d:%d:force_original_aspect_ratio=increase," % (W, H) +
-          "crop=%d:%d,boxblur=%d:1,setsar=1[bg]" % (W, H, cfg["blur_strength"]))
-    fg = ("[0:v]" + crop + ",scale=%d:-2:force_original_aspect_ratio=decrease,setsar=1[fg]" % W)
-    chain = [bg, fg, "[bg][fg]overlay=(W-w)/2:(H-h)/2[v]"]
-    last = "[v]"
-    if sub_path:
-        esc = str(sub_path).replace("\\", "/").replace(":", r"\:").replace("'", r"\'")
-        style = ("FontSize=%d,Bold=1,PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,"
-                 "Outline=4,Shadow=1,Alignment=2,MarginV=140" % cfg["sub_fontsize"])
-        chain.append("[v]subtitles='" + esc + "':force_style='" + style + "'[vout]")
-        last = "[vout]"
-    return ";".join(chain), last
-
-def build_ad(cfg, workdir):
+def prepare_ad(cfg, workdir):
+    """Реклама готовится ОДИН раз на всё видео, а не на каждый клип."""
     ad = Path(cfg["ad_file"]).expanduser()
     if not ad.exists():
         raise SystemExit("\nНет рекламного ролика: " + str(ad) +
                          "\nПоложи его туда или поправь ad_file в clipper.config.json\n")
     ad_len = duration_of(ad)
-    out = Path(workdir) / "ad_ready.mov"
-    target_w = int(W * cfg["ad_scale"])
-    base = "chromakey=%s:%s:%s" % (cfg["chroma_color"], cfg["chroma_similarity"], cfg["chroma_blend"])
-    tail = ",scale=%d:-2:force_original_aspect_ratio=decrease,format=yuva420p" % target_w
-    try:
-        run(["ffmpeg", "-y", "-i", str(ad), "-vf", base + ",despill" + tail,
-             "-c:v", "qtrle", "-an", str(out)])
-    except SystemExit:
-        run(["ffmpeg", "-y", "-i", str(ad), "-vf", base + tail,
-             "-c:v", "qtrle", "-an", str(out)])
-    ad_audio = None
-    if has_audio(ad):
-        ad_audio = Path(workdir) / "ad_audio.m4a"
-        run(["ffmpeg", "-y", "-i", str(ad), "-vn", "-c:a", "aac", str(ad_audio)])
     ad_frame = Path(workdir) / "ad_frame.jpg"
     run(["ffmpeg", "-y", "-ss", str(ad_len / 2), "-i", str(ad), "-frames:v", "1", str(ad_frame)])
-    return out, ad_audio, ad_len, ad_frame
+    return ad, ad_len, ad_frame, has_audio(ad)
 
-def render_clip(src, t0, t1, idx, total_clips, cfg, segs, ad, workdir):
-    ad_video, ad_audio, ad_len, _ = ad
-    dur = t1 - t0
-    half = dur / 2
+def render_clip(src, t0, t1, idx, total_clips, cfg, segs, ad, workdir, src_dims, src_has_audio):
+    """ОДИН проход ffmpeg: нарезка + стоп-кадр + реклама + вертикаль + субтитры."""
+    ad_path, ad_len, _, ad_has_audio = ad
+    dur = round(t1 - t0, 3)
+    half = round(dur / 2, 3)
+    H = int(cfg.get("out_height", 1920))
+    W = int(H * 9 / 16) // 2 * 2
+    sw, sh = src_dims
+    cw, ch = cfg["crop_ratio"]
+    tw = min(sw, int(sh * cw / ch)); tw -= tw % 2
+    x = (sw - tw) // 2
     out_dir = Path(cfg["out_dir"]).expanduser(); out_dir.mkdir(parents=True, exist_ok=True)
     out = out_dir / ("clip_%02d.mp4" % idx)
     tmp = Path(workdir) / ("work_%02d" % idx); tmp.mkdir(exist_ok=True)
     E = enc_args(cfg)
 
-    a_p, b_p, fr = tmp / "a.mp4", tmp / "b.mp4", tmp / "freeze.mp4"
-    for path, ss, tt in ((a_p, t0, half), (b_p, t0 + half, dur - half)):
-        run(["ffmpeg", "-y", "-ss", str(ss), "-t", str(tt), "-i", str(src)] + E +
-            ["-c:a", "aac", "-ar", "48000", "-ac", "2", str(path)])
-
-    still = tmp / "still.jpg"
-    run(["ffmpeg", "-y", "-ss", str(t0 + half), "-i", str(src), "-frames:v", "1", str(still)])
-    run(["ffmpeg", "-y", "-loop", "1", "-t", str(ad_len), "-i", str(still),
-         "-f", "lavfi", "-t", str(ad_len), "-i", "anullsrc=r=48000:cl=stereo"] + E +
-        ["-c:a", "aac", "-shortest", str(fr)])
-
-    fr_ad = tmp / "freeze_ad.mp4"
-    cmd = ["ffmpeg", "-y", "-i", str(fr), "-i", str(ad_video)]
-    if ad_audio:
-        cmd += ["-i", str(ad_audio)]
-    cmd += ["-filter_complex", "[0:v][1:v]overlay=(W-w)/2:(H-h)/2:shortest=1[v]", "-map", "[v]",
-            "-map", "2:a" if ad_audio else "0:a"] + E + \
-           ["-c:a", "aac", "-ar", "48000", "-ac", "2", str(fr_ad)]
-    run(cmd)
-
-    joined = tmp / "joined.mp4"
-    lst = tmp / "list.txt"
-    lst.write_text("\n".join("file '" + str(p.resolve()) + "'" for p in (a_p, fr_ad, b_p)),
-                   encoding="utf-8")
-    run(["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(lst)] + E +
-        ["-c:a", "aac", "-ar", "48000", "-ac", "2", str(joined)])
-
     srt = tmp / "subs.srt"
     use_subs = bool(segs) and write_srt(segs, t0, t1, srt, ad_at=half, ad_len=ad_len)
-    sw, sh = dims_of(joined)
-    fc, last = vertical_filter(cfg, sw, sh, srt if use_subs else None)
-    run(["ffmpeg", "-y", "-i", str(joined), "-filter_complex", fc,
-         "-map", last, "-map", "0:a?"] + E +
-        ["-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", str(out)])
+
+    crop = "crop=%d:%d:%d:0" % (tw, sh, x)
+    frames = max(1, int(round(ad_len * 30)))
+    bw = max(2, W // 4 // 2 * 2); bh = max(2, H // 4 // 2 * 2)
+    adw = int(W * cfg["ad_scale"]) // 2 * 2
+
+    parts = [
+        "[0:v]" + crop + ",split=3[ca][cb][cf]",
+        "[ca]trim=0:%s,setpts=PTS-STARTPTS[va]" % half,
+        "[cb]trim=%s:%s,setpts=PTS-STARTPTS[vb]" % (half, dur),
+        "[cf]trim=%s:%s,setpts=PTS-STARTPTS,loop=loop=%d:size=1:start=0,setpts=N/30/TB[vfz]"
+            % (half, round(half + 0.034, 3), frames - 1),
+        "[va][vfz][vb]concat=n=3:v=1:a=0[mv]",
+        "[mv]split=2[bgsrc][fgsrc]",
+        # фон размывается на маленьком кадре, потом растягивается: это главный выигрыш по скорости
+        "[bgsrc]scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d,boxblur=%d:1,scale=%d:%d,setsar=1[bg]"
+            % (bw, bh, bw, bh, cfg["blur_strength"], W, H),
+        "[fgsrc]scale=%d:-2:force_original_aspect_ratio=decrease,setsar=1[fg]" % W,
+        "[bg][fg]overlay=(W-w)/2:(H-h)/2[base]",
+        "[1:v]chromakey=%s:%s:%s,scale=%d:-2:force_original_aspect_ratio=decrease,setpts=PTS-STARTPTS+%s/TB[adv]"
+            % (cfg["chroma_color"], cfg["chroma_similarity"], cfg["chroma_blend"], adw, half),
+        "[base][adv]overlay=(W-w)/2:(H-h)/2:enable='between(t,%s,%s)'[vmix]"
+            % (half, round(half + ad_len, 3)),
+    ]
+    last = "[vmix]"
+    if use_subs:
+        esc = str(srt).replace("\\", "/").replace(":", r"\:").replace("'", r"\'")
+        style = ("FontSize=%d,Bold=1,PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,"
+                 "Outline=4,Shadow=1,Alignment=2,MarginV=140" % cfg["sub_fontsize"])
+        parts.append("[vmix]subtitles='" + esc + "':force_style='" + style + "'[vout]")
+        last = "[vout]"
+
+    amaps = []
+    if src_has_audio:
+        parts.append("[0:a]atrim=0:%s,asetpts=PTS-STARTPTS[aa]" % half)
+        parts.append("[0:a]atrim=%s:%s,asetpts=PTS-STARTPTS[ab]" % (half, dur))
+        if ad_has_audio:
+            parts.append("[1:a]asetpts=PTS-STARTPTS[ada]")
+        else:
+            parts.append("anullsrc=r=48000:cl=stereo,atrim=0:%s,asetpts=PTS-STARTPTS[ada]" % round(ad_len, 3))
+        parts.append("[aa][ada][ab]concat=n=3:v=0:a=1[aout]")
+        amaps = ["-map", "[aout]", "-c:a", "aac", "-b:a", "128k", "-ar", "48000", "-ac", "2"]
+
+    cmd = ["ffmpeg", "-y", "-ss", str(t0), "-t", str(dur), "-i", str(src),
+           "-i", str(ad_path), "-filter_complex", ";".join(parts),
+           "-map", last] + amaps + E + ["-movflags", "+faststart", str(out)]
+    run(cmd)
 
     first = ""
     for s in segs:
@@ -345,6 +343,9 @@ def main():
     ap.add_argument("--config", default="clipper.config.json")
     ap.add_argument("--no-subs", action="store_true")
     ap.add_argument("--only", type=int, default=0)
+    ap.add_argument("--fast", action="store_true", help="ultrafast + 720x1280, самый быстрый режим")
+    ap.add_argument("--size", type=int, default=0, help="высота кадра: 1920 или 1280")
+    ap.add_argument("--jobs", type=int, default=0, help="сколько клипов рендерить сразу")
     args = ap.parse_args()
 
     for b in ("ffmpeg", "ffprobe"):
@@ -352,12 +353,20 @@ def main():
             raise SystemExit("Нет " + b + ". В Termux: pkg install ffmpeg")
 
     cfg = load_config(args.config)
+    if args.fast:
+        cfg["preset"] = "ultrafast"; cfg["crf"] = 24; cfg["out_height"] = 1280
+    if args.size:
+        cfg["out_height"] = args.size
+    if args.jobs:
+        cfg["jobs"] = args.jobs
     if IS_ANDROID:
         print("Android: вижу Termux. Клипы лягут в " + cfg["out_dir"])
     workdir = Path(tempfile.mkdtemp(prefix="clipper_"))
     try:
         src = fetch_source(args.source, workdir)
         total = duration_of(src)
+        src_dims = dims_of(src)
+        src_audio = has_audio(src)
         print("Видео: %s, длительность %.1f мин" % (src.name, total / 60))
 
         segs = [] if args.no_subs else transcribe(src, cfg, workdir)
@@ -365,8 +374,8 @@ def main():
             if not ask("Речь не распознана. Резать без субтитров?"):
                 raise SystemExit("Остановился по твоей команде.")
 
-        ad = build_ad(cfg, workdir)
-        print("Реклама: %.1f сек, зелёный фон вырезан" % ad[2])
+        ad = prepare_ad(cfg, workdir)
+        print("Реклама: %.1f сек" % ad[1])
 
         pts = snap_points(total, cfg["clip_seconds"], segs, cfg["snap_window"])
         pairs = list(zip(pts, pts[1:]))
@@ -374,14 +383,24 @@ def main():
             if not ask("Последний кусок %.0f сек. Делать короткий клип?" % (pairs[-1][1] - pairs[-1][0])):
                 pairs = pairs[:-1]
 
-        print("Будет %d клипов. Режу по одному, это бережёт телефон.\n" % len(pairs))
-        for i, (a, b) in enumerate(pairs, 1):
-            if args.only and i != args.only:
-                continue
-            out = render_clip(src, a, b, i, len(pairs), cfg, segs, ad, workdir)
-            log_clip(cfg, out, src.name)
+        todo = [(i, a, b) for i, (a, b) in enumerate(pairs, 1)
+                if not (args.only and i != args.only)]
+        jobs = max(1, int(cfg.get("jobs", 1)))
+        print("Будет %d клипов, кадр %dp, одновременно %d.\n" % (len(pairs), cfg["out_height"], jobs))
 
-        shutil.copy(ad[3], Path(cfg["out_dir"]).expanduser() / "ad_frame.jpg")
+        def work(t):
+            i, a, b = t
+            return render_clip(src, a, b, i, len(pairs), cfg, segs, ad, workdir, src_dims, src_audio)
+
+        if jobs > 1:
+            with ThreadPoolExecutor(max_workers=jobs) as ex:
+                for o in ex.map(work, todo):
+                    log_clip(cfg, o, src.name)
+        else:
+            for t in todo:
+                log_clip(cfg, work(t), src.name)
+
+        shutil.copy(ad[2], Path(cfg["out_dir"]).expanduser() / "ad_frame.jpg")
         print("\nГотово. Клипы и описания в папке " + cfg["out_dir"])
         print("Ничего никуда не загружено: это делает tiktok_upload.py или ты сам.")
     finally:

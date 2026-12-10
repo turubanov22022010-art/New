@@ -1,0 +1,33 @@
+# КЛЮЧИ И ТОКЕНЫ. Никогда не коммитить.
+tiktok.config.json
+clipper.config.json
+*.token
+*.secret
+
+# Готовые клипы и журнал загрузок
+out/
+*.mp4
+*.mov
+*.mkv
+*.webm
+journal.csv
+
+# Реклама (свой файл, в репозитории не нужен)
+ad/
+
+# Временные файлы
+*.srt
+*.wav
+*.part
+.tmp/
+tmp/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Система
+.DS_Store
+Thumbs.db

@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover" />
+    <title>StreamCut — редактор клипов</title>
+    <!-- Класс темы до первой отрисовки: CSP оболочки запрещает inline-скрипты -->
+    <script src="theme.js"></script>
+    <!-- Android bridge -->
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#fcfcfc" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1f1f1f" />
+    <meta name="referrer" content="no-referrer" />
+    <link rel="stylesheet" href="gateway.css" />
+    <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="editor.css" />
+    <link rel="stylesheet" href="speech.css?v=1" />
+    <link rel="icon" href="mark.svg" />
+  </head>
+  <body>
+    <div id="app">
+      <header>
+        <div class="row bar">
+          <h1><img src="mark.svg" alt="" />StreamCut</h1>
+          <span class="fill"></span>
+          <button id="undo" aria-label="Отменить" title="Отменить"><i>Undo2</i></button>
+          <button id="redo" aria-label="Повторить" title="Повторить"><i>Redo2</i></button>
+          <button class="avatar" id="profile" title="Профиль стримера" aria-label="Профиль стримера">
+            <i>UserRound</i>
+          </button>
+        </div>
+      </header>
+      <main id="screen">
+        <section id="monitor">
+          <div class="stage">
+            <span class="format"><i>RectangleVertical</i>9:16</span
+            ><button class="grid" id="gridMode" title="Сетка и направляющие" aria-label="Сетка и направляющие">
+              <i>Grid3x3</i>
+            </button>
+            <button class="free" title="Во весь экран" aria-label="Во весь экран" id="full">
+              <i>Maximize</i>
+            </button>
+            <div id="picture">
+              <canvas width="720" height="1280" id="frame" aria-label="Предпросмотр клипа 9:16"></canvas>
+              <div id="gridOverlay" aria-hidden="true" hidden></div>
+            </div>
+            <div class="loading" id="loader">Загрузка демо…</div>
+          </div>
+          <div id="controls" class="row">
+            <div class="clock"><strong id="at">00:00</strong> / <span id="total">00:00</span></div>
+            <div class="row transport">
+              <button aria-label="Назад на 0,1 с" id="prev"><i>SkipBack</i></button
+              ><button aria-label="Смотреть" id="play"><i>Play</i></button
+              ><button aria-label="Вперёд на 0,1 с" id="next"><i>SkipForward</i></button>
+            </div>
+            <button class="push" id="sound" aria-label="Звук предпросмотра"><i>Volume2</i></button>
+          </div>
+        </section>
+        <section id="found">
+          <h2>Найденные моменты</h2>
+          <div id="volume">
+            <p>Ищем всплески громкости и выделяем до 10 секунд вокруг каждого пика. Нажмите на момент, чтобы выбрать его на шкале.</p>
+            <div id="moments">
+              <p class="muted">Откройте видео — здесь появятся найденные моменты.</p>
+            </div>
+          </div>
+        </section>
+      </main>
+      <section id="timeline">
+        <div class="row source">
+          <button id="change" title="Сменить видео">
+            <i>Film</i><span id="filename">Деморолик</span><i>ChevronDown</i></button
+          ><span class="fill"></span
+          ><button id="mark" title="Закладка на текущей позиции (B)" aria-label="Поставить закладку"><i>Bookmark</i></button
+          ><button id="length" title="Выбранный фрагмент"><i>Scissors</i><span></span></button>
+        </div>
+        <div id="strip">
+          <div id="ticks"></div>
+          <div class="track">
+            <canvas id="film" width="1440" height="94"></canvas
+            ><canvas id="wave" width="1440" height="50"></canvas>
+            <div id="marks"></div>
+            <div id="range"><b id="left"></b><b id="right"></b></div>
+          </div>
+          <div id="cursor"></div>
+        </div>
+        <div id="loupe" hidden>
+          <canvas id="loupeCanvas" aria-label="Лупа таймлайна"></canvas>
+          <b id="loupeCursor"></b>
+          <button id="loupeDone">Готово</button>
+        </div>
+      </section>
+      <section id="toolPanel" class="tools">
+        <div class="row heading">
+          <h2 id="heading">Компоновка</h2>
+          <button
+            id="reset"
+            class="push"
+            title="Сбросить настройки вкладки"
+            aria-label="Сбросить настройки вкладки"
+          >
+            <i>RotateCcw</i></button
+          ><button id="done">Готово</button>
+        </div>
+        <div id="layout">
+          <div id="modeSwitch" class="segments" role="group" aria-label="Режим монтажа">
+            <button data-mode="duo" class="active">Две области</button><button data-mode="solo">Одно видео</button>
+          </div>
+          <div id="originBox">
+            <div class="segments" id="layers">
+              <button data-layer="0"><em>1</em>Лицо</button><button data-layer="1"><em>2</em>Игра</button>
+            </div>
+            <div class="original">
+              <canvas id="origin" aria-label="Области на исходнике" width="640" height="360"></canvas>
+            </div>
+            <p class="hint"><i>Move</i>Перетащите рамку на нужную область</p>
+          </div>
+          <p class="hint" id="soloHint" hidden><i>Info</i>Режим для горизонтального видео</p>
+          <label>Масштаб <output id="zoomValue"></output></label>
+          <div class="row slider">
+            <i>ZoomOut</i
+            ><input type="range" id="zoom" aria-label="Масштаб" min="1" max="8" step="0.01" /><i>ZoomIn</i>
+          </div>
+          <div class="segments" id="transforms" aria-label="Зеркало и поворот">
+            <button id="flip" aria-label="Зеркало" title="Отразить по горизонтали"><i>FlipHorizontal2</i>Зеркало</button
+            ><button id="rotLeft" aria-label="Поворот −90°" title="Повернуть против часовой"><i>RotateCcw</i>−90°</button
+            ><button id="rotRight" aria-label="Поворот +90°" title="Повернуть по часовой"><i>RotateCw</i>+90°</button>
+          </div>
+          <output id="rotValue" class="push muted" aria-live="polite"></output>
+          <p class="hint" id="rotHint" hidden><i>ZoomIn</i>Поверни и увеличь масштаб, чтобы заполнить кадр</p>
+          <div id="ratioBox">
+            <div class="divider"></div>
+            <label>Пропорции <output id="ratioValue"></output></label
+            ><input type="range" id="ratio" aria-label="Доля верхнего кадра" min="20" max="80" step="1" />
+            <div class="row key"><span>Лицо</span><span class="push">Игра</span></div>
+          </div>
+        </div>
+        <div id="cut" hidden>
+          <p>Время от начала исходника. Можно ввести секунды или минуты:секунды с сотыми.</p>
+          <div id="bounds"></div>
+          <button id="review" class="soft wide"><i>Play</i>Посмотреть фрагмент</button>
+          <button id="dup" class="soft wide"><i>Copy</i>Дубликат фрагмента</button>
+          <div id="fragments" aria-label="Сохранённые фрагменты"></div>
+          <p id="duration"></p>
+          <h3>Нарезать на отрезки</h3>
+          <label for="sliceLen">Длина отрезка, с</label>
+          <input id="sliceLen" inputmode="decimal" placeholder="60" aria-label="Длина отрезка в секундах">
+          <p class="muted" id="sliceCalc" aria-live="polite"></p>
+          <button id="exportSlices" class="soft wide" disabled><i>Scissors</i><span id="sliceBtn">Экспортировать клипы</span></button>
+        </div>
+        <div id="text" hidden>
+          <button id="speech" class="row">
+            <i>AudioWaveform</i><span id="speechLabel">Автосубтитры</span><span class="push">RU</span>
+          </button>
+          <p class="muted" id="speechHint">Распознать слова в выбранном фрагменте</p>
+          <div id="wordBox" hidden>
+            <div class="row wordTitle">
+              <strong>Слова</strong><span class="muted" id="tokenIndex"></span
+              ><button id="textHistory" class="push">История</button
+              ><button id="clearWords" class="push">Удалить все</button>
+            </div>
+            <div id="wordChips" aria-label="Выберите слово для правки"></div>
+            <div id="tokenRow" class="row">
+              <button id="priorWord" aria-label="Предыдущее слово"><i>ChevronDown</i></button
+              ><input
+                id="token"
+                aria-label="Слово"
+                maxlength="45"
+                autocomplete="off"
+                spellcheck="false"
+              /><button id="nextWord" aria-label="Следующее слово"><i>ChevronDown</i></button>
+            </div>
+            <div class="row" id="wordTimes">
+              <input aria-label="Начало слова" inputmode="decimal" id="wordIn" />–<input
+                aria-label="Конец слова"
+                inputmode="decimal"
+                id="wordOut"
+              /><button id="listenWord" aria-label="Слушать со слова"><i>Play</i></button
+              ><button aria-label="Удалить слово" id="dropWord"><i>Trash2</i></button>
+            </div>
+            <p id="wordError" role="alert"></p>
+            <p class="muted">Начало и конец по исходнику. Нажмите слово, чтобы изменить его.</p>
+          </div>
+          <div class="segments" id="styles">
+            <button data-style="white">Белый</button><button data-style="yellow">Жёлтый</button>
+          </div>
+          <label>Размер <output id="sizeValue"></output></label
+          ><input type="range" aria-label="Размер текста" id="size" min="30" max="116" /><label
+            >Отступ от стыка <output id="offsetValue"></output></label
+          ><input type="range" id="offset" aria-label="Отступ по вертикали" min="-18" max="18" />
+          <p class="hint"><i>Move</i>Потяните титр на превью, чтобы поднять или опустить</p>
+          <h3>Ручные титры</h3>
+          <p>Время титров — по исходнику. При пересечении виден последний активный титр.</p>
+          <div id="captions"></div>
+          <button class="soft wide" id="add"><i>Plus</i>Титр с текущего кадра</button>
+        </div>
+        <div id="peaks" hidden>
+          <div class="segments" id="methods">
+            <button id="byVolume" class="active" aria-pressed="true">Громкость</button
+            ><button id="bySpeech" aria-pressed="false">По речи</button>
+          </div>
+          <div id="meaning" hidden>
+            <p id="coverage"></p>
+            <button class="wide soft" id="fullSpeech"><i>AudioWaveform</i>Распознать весь стрим</button>
+            <button class="wide primary" id="findSpeech" disabled>Найти моменты по речи</button>
+            <button class="wide" id="settings">Настроить и проверить шлюз</button>
+            <div id="ranked" aria-live="polite"></div>
+          </div>
+        </div>
+      </section>
+      <nav id="tabs" aria-label="Разделы">
+        <button id="import"><i>Plus</i>Импорт</button>
+        <button data-panel="layout"><i>PanelsTopBottom</i>Кадр</button>
+        <button data-panel="text"><i>Type</i>Текст</button>
+        <button data-panel="peaks"><i>AudioLines</i>Моменты</button>
+        <button id="export"><i>Upload</i>Экспорт</button>
+      </nav>
+    </div>
+    <dialog id="exportScreen" aria-label="Экспорт клипа">
+      <div class="row heading">
+        <button id="exportBack" aria-label="Назад в редактор" title="Назад в редактор">
+          <i>ArrowLeft</i>
+        </button>
+        <h2>Экспорт</h2>
+      </div>
+      <p class="muted" id="exportSummary"></p>
+      <button class="primary wide" id="makeMp4"><i>Upload</i>Экспортировать MP4</button>
+      <button class="soft wide" id="repeatExport" hidden><i>History</i>Повторить прошлый экспорт</button>
+      <p class="muted" id="repeatHint" hidden></p>
+      <button class="soft wide" id="srt"><i>Captions</i>Скачать субтитры (.srt)</button>
+      <button class="soft wide" id="tiktok"><i>Share2</i>Готово к TikTok: открыть с подписью</button>
+      <p class="muted">
+        Полуавтоматическая публикация: TikTok откроется с роликом, подпись будет в буфере. Финальное нажатие
+        «Опубликовать» — за тобой.
+      </p>
+    </dialog>
+    <dialog id="modal">
+      <div class="row">
+        <h2 id="title"></h2>
+        <button id="close" class="push" aria-label="Закрыть"><i>X</i></button>
+      </div>
+      <div id="body"></div>
+    </dialog>
+    <div id="toast" role="status" hidden></div>
+    <input type="file" id="file" accept="video/*,.mkv,.mov" hidden />
+    <script src="editor-ru.js?v=1.2.0" defer></script>
+  </body>
+</html>

@@ -1,0 +1,50 @@
+#settings,
+#destination,
+#ranked strong {
+  color: var(--accent);
+}
+#destination {
+  border-radius: 10px;
+  background: var(--soft-accent);
+  padding: var(--md);
+  font-weight: 600;
+  unicode-bidi: plaintext;
+}
+#ranked article {
+  border-top: 1px solid var(--surface-hover);
+  padding: var(--sp) 0;
+  overflow-wrap: anywhere;
+}
+#ranked article .row {
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+#ranked article button {
+  flex: 1;
+  min-height: 42px;
+}
+#ranked article strong {
+  font-size: 15px;
+}
+#preview {
+  display: block;
+  background: black;
+  max-height: 42dvh;
+  width: 100%;
+  border-radius: 10px;
+  margin-top: var(--sp);
+}
+#modal #validation:empty {
+  display: none;
+}
+#modal #body .muted {
+  font-size: 13px;
+  line-height: 1.5;
+}
+#methods {
+  margin: var(--sm) 0;
+}
+#modal:has(#consent) #send {
+  min-height: 48px;
+  height: auto;
+}

@@ -1,0 +1,1231 @@
+@font-face {
+  font-family: Studio;
+  src: url(inter-latin-wght-normal.woff2);
+  font-weight: 100 900;
+}
+@font-face {
+  font-family: Studio;
+  src: url(inter-cyrillic-wght-normal.woff2);
+  font-weight: 100 900;
+  unicode-range: U+0400-052F;
+}
+@font-face {
+  font-family: Title;
+  src: url(montserrat-latin-900-italic.woff2);
+}
+@font-face {
+  font-family: Title;
+  src: url(montserrat-cyrillic-900-italic.woff2);
+  unicode-range: U+0400-052F;
+}
+/* Трёхзонная раскладка 1.2: шапка / скролл-зона / фиксированный таймлайн /
+   контекстная панель / нижняя навигация. Промежутки — пресет «Комфортно» прототипа. */
+html body {
+  --surface-base: #0d0e10;
+  --surface-primary: #18191e;
+  --surface-secondary: #24262c;
+  --surface-elevated: #32343c;
+  --surface-hover: #35373d;
+  --text-primary: #f9fafc;
+  --text-secondary: #afb1bd;
+  --text-subtle: #92949e;
+  --ink: #10120c;
+  --accent: #bafa57;
+  --soft-accent: #25301c;
+  --game: #c1a0ff;
+  --wave: #ad92ee;
+  --wave-bg: #352751;
+  --cut: #0b0d129c;
+  --shade: #040508cb;
+  --yellow: #ffda21;
+  --shadow-lifted-card: 0 0 0 1px #ffffff0b, 0 3px 10px #0001;
+  --line: inset 0 -1px #ffffff10;
+  --panel-gap: var(--space-3);
+  --panel-pad: 14px;
+  --sp: var(--space-4);
+  --sm: var(--space-2);
+  --md: var(--space-3);
+  --xs: var(--space-1);
+  background: var(--surface-base);
+  color: var(--text-primary);
+  font:
+    500 14px/1.4 Studio,
+    Inter,
+    sans-serif;
+  color-scheme: dark;
+  font-variant-numeric: tabular-nums;
+  min-height: 100dvh;
+}
+html.light body {
+  /* Светлая схема раскладки 1.2 — иначе html body перекрывает токены styles.css */
+  --surface-base: #fcfcfc;
+  --surface-primary: #ffffff;
+  --surface-secondary: #f5f5f5;
+  --surface-elevated: #ffffff;
+  --surface-hover: var(--darken-200);
+  --text-primary: #080808;
+  --text-secondary: #2e2e2e;
+  --text-subtle: #808080;
+  --ink: #ffffff;
+  --accent: #0588f0;
+  --soft-accent: #e6f4fe;
+  --game: #7c3aed;
+  --wave: #6d28d9;
+  --wave-bg: #ede9fe;
+  --cut: #0b0d1212;
+  --shade: #ffffffcc;
+  --yellow: #f59e0b;
+  --shadow-lifted-card: 0 0 0 1px #0000000d, 0 3px 10px #0000000d;
+  --line: inset 0 -1px #00000010;
+  color-scheme: light;
+}
+[hidden] {
+  display: none !important;
+}
+button,
+input,
+textarea,
+a {
+  font: inherit;
+  color: inherit;
+  border: none;
+  outline: none;
+  min-width: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+button,
+a.download {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sm);
+  background: none;
+  border-radius: 10px;
+  cursor: pointer;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  text-decoration: none;
+  user-select: none;
+  min-height: 44px;
+  min-width: 44px;
+  touch-action: manipulation;
+}
+button:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+button:active:not(:disabled),
+a:active {
+  transform: scale(0.97);
+}
+svg {
+  width: 20px;
+  height: 20px;
+  stroke-width: 1.85;
+  flex: none;
+}
+button.primary,
+a.download {
+  background: var(--accent);
+  color: var(--ink);
+  font-weight: 720;
+  padding: 0 var(--sp);
+}
+.soft {
+  background: var(--surface-secondary);
+  padding: 0 var(--sp);
+}
+.fill {
+  flex: 1;
+}
+.row,
+h1,
+.format,
+.hint,
+label {
+  display: flex;
+  align-items: center;
+  gap: var(--sm);
+}
+.push,
+output {
+  margin-left: auto;
+}
+/* ---------- каркас ---------- */
+#app {
+  --panel-gap: var(--space-3);
+  --panel-pad: 14px;
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  max-width: 1600px;
+  margin: 0 auto;
+  overflow: hidden;
+}
+#app > header {
+  flex: none;
+}
+.bar {
+  height: 64px;
+  padding: 0 var(--panel-pad);
+  gap: var(--sp);
+}
+header {
+  box-shadow: var(--line);
+  background: var(--surface-primary);
+}
+h1 {
+  font-size: 23px;
+  letter-spacing: -1.2px;
+  font-weight: 820;
+  margin-right: var(--sp);
+  line-height: 1;
+}
+h1 img {
+  width: 32px;
+}
+h2 {
+  font-size: 18px;
+  letter-spacing: -0.04em;
+  font-weight: 710;
+}
+#export svg,
+#import svg {
+  width: 17px;
+  stroke-width: 2.3;
+}
+.avatar {
+  border-radius: 50%;
+  color: var(--text-secondary);
+  background: var(--surface-secondary);
+}
+/* ---------- зона 1: скролл (предпросмотр + найденные моменты) ---------- */
+#screen {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: var(--panel-gap);
+  padding: var(--panel-pad) var(--panel-pad) var(--space-4);
+}
+#monitor {
+  display: flex;
+  flex-direction: column;
+}
+.stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+.format,
+.free,
+.grid {
+  position: absolute;
+  top: var(--md);
+  font-weight: 600;
+  color: var(--text-secondary);
+  background: var(--surface-secondary);
+  font-size: 12px;
+  z-index: 1;
+}
+.format {
+  left: var(--md);
+  padding: 0 var(--md);
+  gap: var(--xs);
+  border-radius: 8px;
+  height: 32px;
+}
+.format svg {
+  width: 15px;
+}
+.free {
+  right: var(--md);
+  border-radius: 8px;
+}
+.free svg {
+  width: 16px;
+}
+.grid {
+  right: calc(var(--md) + 44px);
+  border-radius: 8px;
+}
+.grid svg {
+  width: 16px;
+}
+#gridOverlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+#gridOverlay .gline {
+  position: absolute;
+  background: rgba(255, 255, 255, 0.55);
+}
+#gridOverlay .gcenter {
+  position: absolute;
+  border: 2px solid rgba(255, 255, 255, 0.85);
+  border-radius: 50%;
+  box-shadow: 0 0 4px rgba(0, 0, 0, 0.6);
+}
+#gridOverlay .gshade {
+  position: absolute;
+  background: rgba(9, 8, 13, 0.45);
+}
+/* Ф6: подписи форматов в режиме «Границы форматов» */
+#gridOverlay .glabel {
+  position: absolute;
+  left: var(--xs);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: rgba(255, 255, 255, 0.92);
+  text-shadow: 0 1px 2px #000c;
+  pointer-events: none;
+}
+/* Ф6: меню режимов сетки у кнопки на превью */
+#gridMenu {
+  position: absolute;
+  top: calc(var(--md) + 40px);
+  right: calc(var(--md) + 44px);
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  min-width: 190px;
+  padding: var(--xs);
+  gap: 2px;
+  border-radius: 12px;
+  background: var(--surface-elevated);
+  box-shadow: var(--line);
+}
+#gridMenu .gitem {
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 14px;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+#gridMenu .gitem:hover {
+  background: var(--surface-hover);
+}
+#gridMenu .gitem.active {
+  color: var(--accent);
+  font-weight: 640;
+}
+#gridMenu .gmuted {
+  display: block;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+#picture {
+  position: relative;
+  height: clamp(300px, 58dvh, 640px);
+  aspect-ratio: 9/16;
+  max-width: 100%;
+  min-height: 160px;
+}
+canvas {
+  display: block;
+  user-select: none;
+}
+#frame {
+  height: 100%;
+  width: 100%;
+  object-fit: contain;
+  border-radius: 14px;
+  touch-action: none;
+  cursor: grab;
+  box-shadow: var(--shadow-lifted-card);
+}
+.loading {
+  position: absolute;
+  background: var(--shade);
+  padding: var(--sm) var(--md);
+  border-radius: 8px;
+}
+#controls {
+  height: 50px;
+  flex: none;
+  position: relative;
+}
+.clock {
+  font-size: 13px;
+  word-spacing: var(--xs);
+  color: var(--text-subtle);
+}
+.clock strong {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+#at {
+  cursor: pointer;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+#atIn {
+  width: 76px;
+  padding: 0 6px;
+  min-height: 28px;
+  font-size: 13px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.transport {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  gap: var(--md);
+}
+.transport svg {
+  width: 16px;
+  fill: currentColor;
+}
+#play {
+  border-radius: 50%;
+  background: var(--text-primary);
+  color: var(--ink);
+  width: 48px;
+  height: 48px;
+}
+#play svg {
+  width: 19px;
+}
+#sound {
+  color: var(--text-secondary);
+}
+#found h2 {
+  font-size: 14px;
+  color: var(--text-secondary);
+  margin-bottom: var(--xs);
+}
+body.big #monitor {
+  position: fixed;
+  inset: 0;
+  z-index: 6;
+  border-radius: 0;
+  background: var(--surface-base);
+}
+body.big .stage {
+  padding: 0;
+}
+body.big .format {
+  display: none;
+}
+body.big #picture {
+  height: 100%;
+}
+/* ---------- зона 2: фиксированный таймлайн ---------- */
+#timeline {
+  flex: none;
+  min-width: 0;
+  padding: var(--xs) var(--panel-pad) var(--sm);
+  background: var(--surface-primary);
+  box-shadow: var(--line);
+}
+.source {
+  gap: var(--xs);
+  height: 44px;
+  margin-bottom: var(--xs);
+}
+.source button {
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+.source svg {
+  width: 17px;
+}
+#change {
+  min-width: 0;
+  color: var(--text-primary);
+  max-width: 55%;
+}
+#change span {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+#change svg {
+  color: var(--text-secondary);
+}
+#length {
+  background: var(--soft-accent);
+  color: var(--accent);
+  padding: 0 var(--md);
+  min-height: 36px;
+  font-size: 12px;
+  margin-left: var(--md);
+  gap: var(--xs);
+  border-radius: 8px;
+  white-space: nowrap;
+}
+#length svg {
+  width: 14px;
+}
+#strip {
+  position: relative;
+  touch-action: none;
+  cursor: crosshair;
+  user-select: none;
+}
+#ticks {
+  height: 27px;
+  font-size: 10px;
+  color: var(--text-secondary);
+  position: relative;
+  background: repeating-linear-gradient(90deg, var(--surface-hover) 0 1px, transparent 1px 2.5%) bottom/100%
+    5px no-repeat;
+  margin-bottom: var(--xs);
+}
+#ticks span {
+  position: absolute;
+  transform: translateX(-50%);
+}
+#ticks span:first-child {
+  transform: none;
+}
+#ticks span:last-child {
+  transform: translateX(-100%);
+}
+.track {
+  position: relative;
+  background: var(--surface-secondary);
+}
+#film,
+#wave {
+  width: 100%;
+  height: 47px;
+}
+#wave {
+  height: 25px;
+  background: var(--wave-bg);
+}
+#range {
+  position: absolute;
+  inset: 0;
+  z-index: 2; /* маркеры закладок — под ручками диапазона */
+  box-shadow:
+    inset 0 2px var(--accent),
+    inset 0 -2px var(--accent);
+  pointer-events: none;
+}
+/* маркеры закладок на шкале: 8px, без подписей — только title при hover */
+#frame.grab {
+  cursor: grab;
+}
+#frame.grab:active {
+  cursor: grabbing;
+}
+#marks {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+#marks .mark {
+  position: absolute;
+  top: 0;
+  width: 8px;
+  height: 100%;
+  margin-left: -4px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: none;
+}
+#marks .mark:before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 8px;
+  height: 14px;
+  background: var(--accent);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 72%, 0 100%);
+  filter: drop-shadow(0 1px 1px #0006);
+}
+#range b {
+  width: 14px;
+  background: var(--accent);
+  height: 100%;
+  position: absolute;
+  display: grid;
+  place-items: center;
+  cursor: ew-resize;
+  pointer-events: auto;
+  touch-action: none;
+}
+#range b:after {
+  content: '';
+  position: absolute;
+  inset: -6px -9px;
+}
+#range b:before {
+  content: '';
+  width: 3px;
+  height: 20px;
+  background: var(--ink);
+  border-radius: 4px;
+}
+#left {
+  left: -12px;
+  border-radius: 7px 0 0 7px;
+}
+#right {
+  right: -12px;
+  border-radius: 0 7px 7px 0;
+}
+#cursor {
+  position: absolute;
+  width: 2px;
+  background: white;
+  top: 18px;
+  bottom: -6px;
+  border-radius: 2px;
+  pointer-events: none;
+  filter: drop-shadow(0 1px 2px #0008);
+}
+/* чипы сохранённых фрагментов в панели «Обрезка» */
+#fragments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--xs);
+  margin-top: var(--md);
+}
+#fragments:empty {
+  margin: 0;
+}
+#fragments .frag {
+  min-height: 44px;
+  padding: 0 var(--md);
+  border-radius: 10px;
+  border: 1px solid var(--border-default);
+  background: var(--surface-secondary);
+  cursor: pointer;
+}
+#fragments .frag.active {
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 640;
+}
+/* ---------- Ф14: карточки проектов в диалогах ---------- */
+#projList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--xs);
+}
+.projCard {
+  display: flex;
+  align-items: center;
+  gap: var(--md);
+  min-height: 64px;
+  padding: var(--xs) var(--md);
+  border: 1px solid var(--border-default);
+  border-radius: 12px;
+  background: var(--surface-secondary);
+  cursor: pointer;
+  text-align: left;
+}
+.projCard img {
+  border-radius: 6px;
+  flex: none;
+}
+.projCard svg {
+  flex: none;
+  width: 24px;
+}
+.projCard span {
+  font-size: 13px;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* ---------- Ф9: строки истории правок текста ---------- */
+#histList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--xs);
+}
+.histRow {
+  align-items: flex-start;
+  gap: var(--md);
+  padding: var(--xs) 0;
+  border-bottom: 1px solid var(--border-default);
+}
+.histRow span {
+  font-size: 13px;
+}
+#cursor:before {
+  content: '';
+  position: absolute;
+  top: -2px;
+  left: -5px;
+  background: inherit;
+  width: 12px;
+  height: 12px;
+  clip-path: polygon(0 0, 100% 0, 100% 60%, 50% 100%, 0 60%);
+  border-radius: 3px;
+}
+/* ---------- Ф2: лупа таймлайна ---------- */
+#loupe {
+  position: relative;
+  margin-top: var(--xs);
+  border-radius: 10px;
+  background: var(--surface-secondary);
+  box-shadow: var(--line);
+  overflow: hidden;
+}
+#loupeCanvas {
+  display: block;
+  width: 100%;
+  height: 120px;
+  touch-action: none;
+  cursor: ew-resize;
+}
+/* Курсор всегда в центре: окно лупы центрируется на выбранной позиции */
+#loupeCursor {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 2px;
+  background: white;
+  border-radius: 2px;
+  filter: drop-shadow(0 1px 2px #0008);
+  pointer-events: none;
+}
+#loupeDone {
+  position: absolute;
+  top: var(--xs);
+  right: var(--xs);
+  padding: 4px 14px;
+  border: 1px solid var(--border-default);
+  border-radius: 8px;
+  background: var(--surface-elevated);
+  font-size: 12px;
+  cursor: pointer;
+}
+/* ---------- зона 3: контекстная панель инструментов ---------- */
+.tools {
+  flex: none;
+  padding: var(--panel-pad);
+  max-height: 42dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--surface-hover) transparent;
+  background: var(--surface-primary);
+  box-shadow: var(--line);
+}
+.tools .row {
+  gap: var(--panel-gap);
+}
+.heading {
+  margin-bottom: var(--panel-gap);
+  min-height: 44px;
+  position: sticky;
+  top: calc(-1 * var(--panel-pad));
+  background: var(--surface-primary);
+  z-index: 2;
+}
+#reset {
+  color: var(--text-secondary);
+}
+#reset svg {
+  width: 17px;
+}
+#done {
+  display: none;
+  color: var(--accent);
+  font-size: 13px;
+}
+.segments {
+  display: flex;
+  border-radius: 12px;
+  background: var(--surface-base);
+  padding: var(--xs);
+  gap: var(--xs);
+}
+.segments button {
+  flex: 1;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+.segments button.active {
+  background: var(--surface-elevated);
+  color: var(--text-primary);
+}
+em {
+  font-size: 11px;
+  font-style: normal;
+  width: 19px;
+  height: 19px;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+  background: var(--accent);
+  color: var(--ink);
+  font-weight: 760;
+}
+button + button em {
+  background: var(--game);
+}
+.original {
+  margin-top: var(--sm);
+  background: var(--surface-base);
+  border-radius: 10px;
+  overflow: hidden;
+  display: flex;
+  justify-content: center;
+}
+#origin {
+  max-width: 100%;
+  max-height: clamp(140px, 24dvh, 285px);
+  touch-action: none;
+  cursor: crosshair;
+}
+p,
+.key,
+.hint {
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.55;
+  margin: var(--md) 0;
+}
+.hint {
+  font-size: 12px;
+  justify-content: center;
+}
+.hint svg {
+  width: 15px;
+}
+label {
+  margin: var(--space-4) 0 var(--xs);
+  font-weight: 590;
+  font-size: 14px;
+}
+output {
+  color: var(--accent);
+  font-size: 13px;
+}
+.slider svg {
+  color: var(--text-secondary);
+  width: 17px;
+}
+.slider {
+  gap: var(--md);
+}
+input[type='range'] {
+  appearance: none;
+  background: linear-gradient(to right, var(--accent) var(--value), var(--surface-hover) var(--value))
+    center/100% 5px no-repeat;
+  height: 44px;
+  cursor: pointer;
+  width: 100%;
+  display: block;
+  touch-action: pan-y;
+}
+#ratio {
+  background-image: linear-gradient(to right, var(--accent) var(--value), var(--game) var(--value));
+}
+input[type='range']::-webkit-slider-thumb {
+  appearance: none;
+  height: 20px;
+  width: 20px;
+  border-radius: 50%;
+  background: var(--text-primary);
+  box-shadow: 0 0 0 2px var(--surface-primary);
+}
+.divider {
+  height: 1px;
+  background: var(--surface-elevated);
+  margin: var(--sp) 0;
+}
+.key {
+  margin: 0;
+  font-size: 12px;
+}
+.key span:before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  display: inline-block;
+  margin-right: var(--sm);
+}
+.key span + span:before {
+  background: var(--game);
+}
+.wide {
+  width: 100%;
+  min-height: 48px;
+  margin-top: var(--md);
+}
+input:not([type='range']),
+textarea {
+  background: var(--surface-base);
+  padding: var(--md);
+  border-radius: 10px;
+  width: 100%;
+  font-size: 16px;
+  min-height: 44px;
+  box-shadow: inset 0 0 0 1px var(--surface-elevated);
+}
+textarea {
+  resize: vertical;
+}
+#bounds input {
+  text-align: center;
+}
+.tiny,
+.link {
+  color: var(--accent);
+  font-size: 12px;
+}
+.tiny {
+  margin-left: auto;
+}
+/* Ф8: иконка в кнопке «К пику» — компактная, в строке с полем */
+.tiny.peak svg {
+  width: 13px;
+  height: 13px;
+  vertical-align: -2px;
+  margin-right: 3px;
+}
+.step {
+  background: var(--surface-secondary);
+  font-size: 12px;
+  min-width: 54px;
+}
+#styles button {
+  font: 17px Title;
+  text-shadow: 1px 2px 2px var(--ink);
+  color: white;
+}
+#styles button:last-child {
+  color: var(--yellow);
+}
+#styles button.active {
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+.caption {
+  margin-bottom: var(--md);
+}
+.caption label {
+  font-size: 12px;
+  margin: var(--xs) 0;
+}
+.caption input {
+  font-size: 13px !important;
+  padding: var(--sm) !important;
+}
+.caption button {
+  color: var(--text-secondary);
+}
+#moments button {
+  font-size: 13px;
+}
+#moments svg {
+  color: var(--accent);
+}
+/* ---------- нижняя навигация из 5 разделов ---------- */
+#tabs {
+  flex: none;
+  display: flex;
+  background: var(--surface-primary);
+  box-shadow: var(--line);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+#tabs button {
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 56px;
+  font-size: 11px;
+  font-weight: 520;
+  color: var(--text-secondary);
+  border-radius: 0;
+}
+#tabs svg {
+  width: 21px;
+  height: 21px;
+}
+#tabs button.active {
+  color: var(--accent);
+  font-weight: 640;
+}
+/* ---------- диалоги ---------- */
+dialog {
+  margin: auto;
+  color: var(--text-primary);
+  border: none;
+  background: var(--surface-primary);
+  width: min(430px, 94vw);
+  max-height: 90dvh;
+  overflow: auto;
+  padding: var(--space-5) var(--space-6) var(--space-6);
+}
+dialog::backdrop {
+  background: var(--shade);
+  backdrop-filter: blur(5px);
+}
+dialog h2 {
+  font-size: 20px;
+}
+dialog p {
+  overflow-wrap: anywhere;
+}
+label.check {
+  cursor: pointer;
+  gap: var(--sm);
+}
+label.check input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+}
+/* ---------- экран «Экспорт» (оверлей по образцу прототипа) ---------- */
+#exportScreen {
+  width: 100vw;
+  height: 100dvh;
+  max-width: 100vw;
+  max-height: 100dvh;
+  border-radius: 0;
+  padding: var(--panel-pad);
+  overscroll-behavior: contain;
+}
+#exportScreen .heading,
+#exportScreen p,
+#exportScreen .wide {
+  width: 100%;
+  max-width: 560px;
+  margin-left: auto;
+  margin-right: auto;
+}
+#exportScreen .heading {
+  min-height: 48px;
+}
+#exportScreen .wide {
+  min-height: 52px;
+}
+#toast {
+  position: fixed;
+  bottom: calc(64px + env(safe-area-inset-bottom, 0px) + var(--space-2));
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--text-primary);
+  color: var(--ink);
+  border-radius: 12px;
+  padding: var(--md) var(--sp);
+  width: max-content;
+  max-width: 90%;
+  z-index: 10;
+  pointer-events: none;
+  font-size: 13px;
+}
+progress {
+  width: 100%;
+  accent-color: var(--accent);
+}
+#result {
+  display: block;
+  max-width: 100%;
+  max-height: 36dvh;
+  border-radius: 10px;
+  margin: var(--sm) auto;
+}
+#body .error {
+  color: #ffc0ae;
+}
+.muted {
+  font-size: 12px;
+  color: var(--text-subtle);
+}
+.center {
+  text-align: center;
+}
+#body a.link {
+  display: inline-block;
+  margin-top: var(--md);
+}
+@media (hover: hover) {
+  button:hover:not(:disabled) {
+    background-color: var(--surface-hover);
+  }
+  button.primary:hover:not(:disabled),
+  .download:hover {
+    background: var(--accent);
+    filter: brightness(0.94);
+  }
+}
+@media (min-width: 821px) {
+  /* Desktop: те же зоны, но скролл-зона и панель инструментов стоят в ряд. */
+  #app {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(342px, 30vw, 412px);
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      'header header'
+      'screen tools'
+      'line   line'
+      'tabs   tabs';
+  }
+  #app > header {
+    grid-area: header;
+  }
+  #screen {
+    grid-area: screen;
+  }
+  #toolPanel {
+    grid-area: tools;
+    max-height: none;
+    height: 100%;
+    margin: 0 0 var(--space-3) var(--space-3);
+    border-radius: 16px;
+    box-shadow: var(--shadow-lifted-card);
+  }
+  #timeline {
+    grid-area: line;
+    border-radius: 0;
+  }
+  #tabs {
+    grid-area: tabs;
+  }
+  #picture {
+    height: min(48dvh, 460px);
+  }
+  .tools {
+    padding-bottom: calc(var(--space-4) + var(--branding, 0px));
+  }
+  #done {
+    display: none;
+  }
+}
+@media (max-width: 820px) {
+  html body {
+    --panel: clamp(258px, 47dvh, 440px);
+  }
+  .bar {
+    height: 56px;
+    gap: var(--sm);
+  }
+  h1 {
+    font-size: 19px;
+    gap: var(--xs);
+    margin-right: auto;
+  }
+  h1 img {
+    width: 26px;
+  }
+  #picture {
+    height: min(44dvh, 420px);
+  }
+  .stage {
+    padding: 0;
+  }
+  #controls {
+    height: 48px;
+  }
+  #play {
+    width: 44px;
+    height: 44px;
+  }
+  .clock {
+    font-size: 11px;
+    word-spacing: 0;
+  }
+  .format {
+    left: var(--sm);
+    top: var(--sm);
+    padding: 0 var(--sm);
+    font-size: 10px;
+    height: 28px;
+  }
+  .format svg {
+    width: 12px;
+  }
+  .free {
+    right: var(--sm);
+    top: var(--sm);
+  }
+  #timeline {
+    padding: var(--xs) var(--panel-pad) var(--sm);
+  }
+  #wave {
+    height: 20px;
+  }
+  #film {
+    height: 38px;
+  }
+  #length {
+    margin-left: var(--xs);
+    padding: 0 var(--sm);
+  }
+  #ticks {
+    height: 23px;
+    font-size: 9px;
+  }
+  #screen {
+    padding: var(--panel-pad) var(--panel-pad) var(--space-3);
+  }
+  .tools {
+    max-height: min(42dvh, 440px);
+    padding-bottom: var(--md);
+  }
+  body.edit:has(input:not([type='range']):focus, textarea:focus) .tools {
+    max-height: var(--panel);
+  }
+  #origin {
+    max-height: clamp(108px, 15dvh, 192px);
+  }
+  .hint {
+    font-size: 11px;
+    margin: var(--xs) 0 0;
+  }
+  .divider {
+    margin: 0;
+  }
+  label {
+    font-size: 13px;
+    margin: var(--xs) 0 0;
+  }
+  #layout .key {
+    font-size: 11px;
+  }
+  .bar button {
+    white-space: nowrap;
+    font-size: 12px;
+    gap: var(--xs);
+  }
+  #done {
+    display: inline-flex;
+  }
+  #toast {
+    bottom: calc(56px + env(safe-area-inset-bottom, 0px) + var(--space-2));
+  }
+}
+.track:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--mask);
+  pointer-events: none;
+}
+body:has(a[href^='https://obvious.ai'][target='_blank']) {
+  --branding: 56px;
+}
+body.big #monitor {
+  bottom: var(--branding, 0px);
+}

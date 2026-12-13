@@ -1,0 +1,20 @@
+{
+  "name": "streamcut",
+  "version": "1.2.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild src/editor.js --bundle --minify --outfile=editor-ru.js",
+    "test": "node tests/pcm.mjs && node --test tests/gateway.test.mjs tests/srt.test.mjs tests/store.test.mjs tests/sfx.test.mjs tests/textHistory.test.mjs tests/slicing.test.mjs",
+    "test:ui": "node tests/ui.mjs"
+  },
+  "dependencies": {
+    "mediabunny": "1.66.7",
+    "@mediabunny/aac-encoder": "1.66.7",
+    "lucide": "1.91.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "playwright": "1.66.0"
+  }
+}

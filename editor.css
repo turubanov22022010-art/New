@@ -216,6 +216,9 @@ h2 {
   flex-direction: column;
   gap: var(--panel-gap);
   padding: var(--panel-pad) var(--panel-pad) var(--space-4);
+  /* Размерный контейнер: высота кадра считается от фактической зоны (cqh),
+     а не от dvh — панели инструментов и клавиатура меняют доступное место. */
+  container-type: size;
 }
 #monitor {
   display: flex;
@@ -329,10 +332,14 @@ h2 {
 }
 #picture {
   position: relative;
-  height: clamp(300px, 58dvh, 640px);
+  /* Кадр вписывается в фактическую высоту #screen (cqh): минус транспорт (50px)
+     и паддинги зоны (30px); при просторе действует прежний потолок.
+     Вторая строка — фолбэк для движков без cq-единиц (уже требующих dvh). */
+  height: min(48dvh, 460px);
+  height: min(calc(100cqh - 80px), min(48dvh, 460px));
   aspect-ratio: 9/16;
   max-width: 100%;
-  min-height: 160px;
+  min-height: 0;
 }
 canvas {
   display: block;
@@ -1070,8 +1077,11 @@ progress {
     filter: brightness(0.94);
   }
 }
-@media (min-width: 821px) {
-  /* Desktop: те же зоны, но скролл-зона и панель инструментов стоят в ряд. */
+@media (min-width: 821px), (min-width: 641px) and (max-width: 820px) and (max-height: 500px) {
+  /* Desktop: те же зоны, но скролл-зона и панель инструментов стоят в ряд.
+     Короткие широкие вьюпорты (телефон в альбомной) тоже получают сетку:
+     стопка из пяти зон не оставляет места кадру при открытой панели.
+     Узкие и короткие (портрет с клавиатурой) остаются в стопке. */
   #app {
     display: grid;
     grid-template-columns: minmax(0, 1fr) clamp(342px, 30vw, 412px);
@@ -1105,6 +1115,7 @@ progress {
   }
   #picture {
     height: min(48dvh, 460px);
+    height: min(calc(100cqh - 80px), min(48dvh, 460px));
   }
   .tools {
     padding-bottom: calc(var(--space-4) + var(--branding, 0px));
@@ -1116,6 +1127,10 @@ progress {
 @media (max-width: 820px) {
   html body {
     --panel: clamp(258px, 47dvh, 440px);
+    /* Хром-зоны стопки (шапка 56 + таймлайн ~150 + табы 56) и минимальная
+       зона предпросмотра: панель инструментов уступает место кадру. */
+    --chrome: 262px;
+    --frame-floor: 200px;
   }
   .bar {
     height: 56px;
@@ -1131,6 +1146,8 @@ progress {
   }
   #picture {
     height: min(44dvh, 420px);
+    height: min(calc(100cqh - 74px), min(44dvh, 420px));
+    min-height: 0;
   }
   .stage {
     padding: 0;
@@ -1181,11 +1198,13 @@ progress {
     padding: var(--panel-pad) var(--panel-pad) var(--space-3);
   }
   .tools {
-    max-height: min(42dvh, 440px);
+    max-height: min(42dvh, 440px, calc(100dvh - var(--chrome) - var(--frame-floor)));
     padding-bottom: var(--md);
   }
   body.edit:has(input:not([type='range']):focus, textarea:focus) .tools {
-    max-height: var(--panel);
+    /* При клавиатуре (adjustResize сжимает окно) панель обязана уступить,
+       чтобы табы и кадр остались доступны; 120px — последний рубеж панели. */
+    max-height: min(var(--panel), max(120px, calc(100dvh - var(--chrome) - var(--frame-floor))));
   }
   #origin {
     max-height: clamp(108px, 15dvh, 192px);
@@ -1214,6 +1233,31 @@ progress {
   }
   #toast {
     bottom: calc(56px + env(safe-area-inset-bottom, 0px) + var(--space-2));
+  }
+}
+@media (max-height: 500px) {
+  /* Компактные хром-зоны для коротких вьюпортов: в сетке (альбомный телефон)
+     это отдаёт разницу кадру, в стопке — уменьшает перекрытие. */
+  .bar {
+    height: 48px;
+  }
+  #tabs button {
+    min-height: 48px;
+  }
+  .source {
+    height: 36px;
+  }
+  #ticks {
+    height: 16px;
+  }
+  #film {
+    height: 28px;
+  }
+  #wave {
+    height: 14px;
+  }
+  #controls {
+    height: 44px;
   }
 }
 .track:before {

@@ -259,9 +259,45 @@ async function exercise(mobile) {
       return null;
     }, fracY ?? null);
   };
+  // OD-2: кадр целиком вне зон панелей (шапка/таймлайн/панель инструментов/табы/моменты).
+  // Регресс перекрытия предпросмотра: до фикса на мобильном раскладке панель
+  // инструментов выдавливала низ кадра под фиксированный таймлайн.
+  const assertNoCover = async (label) => {
+    const r = await p.evaluate(() => {
+      document.querySelector('#screen').scrollTo({ top: 0, behavior: 'instant' });
+      const box = (s) => {
+        const el = document.querySelector(s);
+        if (!el || el.hidden) return null;
+        const b = el.getBoundingClientRect();
+        return { top: b.top, bottom: b.bottom, left: b.left, right: b.right, w: b.width, h: b.height };
+      };
+      const frame = box('#frame');
+      const tabs = box('#tabs');
+      const zones = ['#app > header', '#timeline', '#toolPanel', '#tabs', '#found'].map(box).filter(Boolean);
+      const overlap = zones.reduce(
+        (s, z) =>
+          s +
+          Math.max(0, Math.min(frame.right, z.right) - Math.max(frame.left, z.left)) *
+            Math.max(0, Math.min(frame.bottom, z.bottom) - Math.max(frame.top, z.top)),
+        0,
+      );
+      return {
+        overlap,
+        whole: frame.top >= 0 && frame.left >= 0 && frame.bottom <= innerHeight && frame.right <= innerWidth,
+        ratio: frame.w / frame.h,
+        tabs,
+        vh: innerHeight,
+      };
+    });
+    assert.ok(r.overlap < 1, `${label}: панели перекрывают кадр (${r.overlap.toFixed(0)} px²)`);
+    assert.ok(r.whole, `${label}: кадр выходит за вьюпорт`);
+    assert.ok(Math.abs(r.ratio - 9 / 16) < 0.02, `${label}: пропорции кадра нарушены (${r.ratio.toFixed(3)})`);
+    assert.ok(r.tabs && r.tabs.bottom <= r.vh + 1, `${label}: табы уходят за экран`);
+  };
   const panel = async (name) => {
     if (mobile && (await p.isVisible('#done'))) await click('#done');
     await click(`[data-panel=${name}]`);
+    await assertNoCover(`панель ${name} ${mobile ? 'mobile' : 'desktop'}`);
   };
   async function consent(audio = false) {
     await field('#base', base);
@@ -289,6 +325,13 @@ async function exercise(mobile) {
     await field('#b', '10.25');
     await panel('text');
     await field('textarea', 'ручной титр');
+    if (mobile) {
+      // Клавиатура (adjustResize): окно сжимается — панель уступает, кадр и табы целы
+      await p.setViewportSize({ width: 360, height: 490 });
+      await p.focus('textarea');
+      await assertNoCover('клавиатура 360x490');
+      await p.setViewportSize({ width: 360, height: 800 });
+    }
     await click('#speech');
     await click('#remoteSpeech');
     await field('#base', 'http://localhost');
@@ -664,6 +707,21 @@ async function exercise(mobile) {
     assert.ok(await p.isVisible('#layers'));
     // Возвращаем solo — режим должен пережить перезагрузку с восстановлением проекта
     await click('#modeSwitch [data-mode=solo]');
+    if (mobile) {
+      // OD-2: малый экран и альбомная ориентация — кадр цел в duo и solo
+      for (const vp of [
+        { width: 360, height: 640 },
+        { width: 800, height: 360 },
+      ]) {
+        await p.setViewportSize(vp);
+        const tag = `${vp.width}x${vp.height}`;
+        await click('#modeSwitch [data-mode=duo]');
+        await assertNoCover(`duo ${tag}`);
+        await click('#modeSwitch [data-mode=solo]');
+        await assertNoCover(`solo ${tag}`);
+      }
+      await p.setViewportSize({ width: 360, height: 800 });
+    }
     // Нарезка: живой расчёт до запуска — N клипов и честный остаток (68/20 → 3 + 8 с)
     await click('#length');
     await field('#sliceLen', '20');
